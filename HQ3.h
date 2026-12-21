@@ -26,7 +26,7 @@ extern "C" {
  * ARCHITECTURE OVERVIEW: HQ3 / HQ4 COMMAND ENGINE
  * ============================================================================
  *
- * Gate Count:      ~150,000 gates
+ * Gate Count:      300,000 gates (Indigo2 IMPACT Product Guide)
  * Operating Clock: 33 MHz (GIO64 on Indigo2) / 100 MHz (XIO Crosstalk on Octane HQ4)
  * Microcode RAM:   6,144 instructions x 24 bits (loaded from hq3.bin)
  *
@@ -161,10 +161,9 @@ extern "C" {
  */
 
 /* HQ3 Master Configuration (HQ3_CONFIG: 0x50000) */
-#define HQ3_CONFIG_REV_MASK         0x000000F0  /* ASIC Revision (rev 1 = 0x10) */
-#define HQ3_CONFIG_REV_SHIFT        4
-#define HQ3_CONFIG_ID_MASK          0xFFFFFF00  /* ASIC ID (0x48513300 = "HQ3\0") */
-#define HQ3_CONFIG_ID_VAL           0x48513300
+/* No ASIC id or revision here (inferred): bits 7:4 are the diagnostic route
+ * and loopback bits below, and the diagnostic's register test writes and
+ * reads back bits 14:0. */
 #define HQ3_CONFIG_BIGENDIAN        BIT(2)      /* 1 = Host is Big Endian */
 #define HQ3_CONFIG_UCODE_STALL      BIT(3)      /* 1 = Stall microcode execution */
 #define HQ3_CONFIG_GEDIAG_MASK      0x00000030
@@ -203,7 +202,7 @@ extern "C" {
 
 /* Status Register (HQ3_STATUS: 0x70000) */
 #define HQ3_STATUS_CFIFO_EMPTY      BIT(0)      /* CFIFO is completely empty */
-#define HQ3_STATUS_CFIFO_FULL       BIT(1)      /* CFIFO is completely full */
+#define HQ3_STATUS_CFIFO_FULL       BIT(1)      /* set when the pipeline has drained (glFinish spins on it), not CFIFO full */
 #define HQ3_STATUS_VBLANK           BIT(2)      /* Vertical blanking active */
 #define HQ3_STATUS_CFIFO_HALF       BIT(3)      /* CFIFO is half full */
 #define HQ3_STATUS_DFIFO_EMPTY      BIT(4)      /* DFIFO is empty */
@@ -402,13 +401,16 @@ extern "C" {
  *                into ERAM before the switch), bit 29 window state in words
  *                2-15 changed, bit 27 words 18-39 carry the X server's
  *                raster shadow (latched by the driver into a board-global
- *                copy before the switch), bit 26 unknown. The kernel clears
+ *                copy before the switch), bit 26 the bank selection in words 16-17
+ *                changed (MgrasValidateBanks sets it). The kernel clears
  *                bits 31, 30, 29 and 26 after a load (not for its own
  *                context), and bit 27 when it latches.
  *   words 2-15   window state (HQ_TOK_KERN_WINDOW); masks that word 3
  *                (window mode) leaves disabled can hold junk (traced:
  *                mask 2 = 0x3955EFA8 / 0x20D37000 with mode 0x11)
- *   words 16-17  unknown (1, 1 in a GL context after its window changed)
+ *   words 16-17  bank selection: the inverse of one field of each of the two
+ *                draw surface descriptors, the pair a loaded context sends as
+ *                the VALIDATE_BANKS arguments (traced 1, 1)
  *   words 18-39  the X server's screen-wide raster registers, taken from
  *                its shadow (the shadow is indexed by RSS register number
  *                times 4), in this order: 0x046, 0x047, 0x153, 0x110
@@ -620,9 +622,10 @@ extern "C" {
  * the same either way; only this block shows the flip. A negative x zoom
  * presumably gives x1 < x0 the same way (not traced).
  * libGLcore also sends the raster engine's zoom registers through
- * RSS_REG_SHADOW: XFRFACTOR 0x155 / XFRINITFACTOR 0x154, seen as
- * 0x101423AC / 0 (Mirai, zoom (1, -1)) and 0x3BFC00 / 0x1010090 (Avid
- * Matador, zoom 1). Not decoded.
+ * RSS_REG_SHADOW: XFRFACTOR 0x155 / XFRINITFACTOR 0x154, 8.8 fixed point
+ * (see RE4.h). The values once recorded here, 0x101423AC / 0 (Mirai, zoom
+ * (1, -1)) and 0x3BFC00 / 0x1010090 (Avid Matador, zoom 1), are not what it
+ * writes for a zoom; most likely stale words (RE4.h).
  *
  * Applications that keep their two buffers in step by hand (Mirai 1.0):
  * after each swap they read the region just changed from the front buffer
@@ -1209,11 +1212,15 @@ extern "C" {
  *   0x0EB [0], twice, then TEX_OFF (0x00C)  before every texture load;
  *                    meaning not known.
  *   0x05F [0]        three per texture load (texture manager, after
- *                    __glMgrSaveTexmode); the data is a GLenum from
- *                    __glMgrim_Enable/Disable elsewhere. Meaning of [0] not
- *                    known.
- *   0x097, 0x0DA, 0x096 (0 bytes)  in glCopyPixels and glCopyTexImage2D;
- *                    meaning not known.
+ *                    __glMgrSaveTexmode). One operand word, not a GL enum
+ *                    (the enable and disable entry points send 0 or 0xE0100
+ *                    with it); inferred: a second texture-mode word.
+ *   0x096 / 0x097 (0 bytes)  start and end of a pixel read-back (glReadPixels,
+ *                    colour-table copy, slow copy path; glCopyPixels and
+ *                    glCopyTexImage2D go through the same routine).
+ *   0x0DA (0 bytes)  sent after a board-to-host transfer is set up and the
+ *                    host has waited on user status bit 1; what the
+ *                    microcode does with it is not known.
  *   __MGR_RETURN_MODE [3, 0, 0]  before every texture load and pixel
  *                    operation; the host polls for it and reads the answer
  *                    but does not use it: a round trip that waits for the
