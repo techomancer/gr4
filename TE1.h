@@ -26,7 +26,7 @@ extern "C" {
  * ARCHITECTURE OVERVIEW: TE1 TEXTURE ENGINE & TR1 TETRAM
  * ============================================================================
  *
- * Gate Count:      ~250,000 gates
+ * Gate Count:      295,000 gates (Indigo2 IMPACT Product Guide)
  * Operating Clock: 50 MHz
  *
  * Introduced on the SGI High Impact and Maximum Impact in 1995, the TE1/TR1
@@ -685,7 +685,7 @@ extern "C" {
 #define TE_REV_D                    2           /* Revision D (Octane & late Indigo2) */
 
 #define TE_REV_D_CHECKSUM           0x2AA70D210ULL
-#define TE_REV_B_1TRAM_CHECKSUM     0x0BDF48FCULL
+#define TE_REV_B_1TRAM_CHECKSUM     0xBDFC48FCULL
 #define TE_REV_B_4TRAM_CHECKSUM     0x236379000ULL
 
 #ifdef __cplusplus

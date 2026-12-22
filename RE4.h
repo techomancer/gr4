@@ -26,7 +26,7 @@ extern "C" {
  * ARCHITECTURE OVERVIEW: RE4 RASTER ENGINE
  * ============================================================================
  *
- * Gate Count:      ~200,000 gates
+ * Gate Count:      300,000 gates (Indigo2 IMPACT Product Guide)
  * Operating Clock: 50 MHz
  * Pipeline Depth:  30-50 stages
  *
@@ -171,15 +171,19 @@ extern "C" {
 #define RE4_REG_XFRSIZE             0x0153      /* Transfer size (lines:16, width:16) */
 #define RE4_REG_XFRINITFACTOR       0x0154      /* Zoom initial factor */
 #define RE4_REG_XFRFACTOR           0x0155      /* Zoom step factor */
-/* XFRFACTOR / XFRINITFACTOR: 17 bits testable (IDE mgras_re4.c). Values
- * libGLcore sent for glDrawPixels: 0x101423AC / 0 at zoom (1, -1) (Mirai),
- * 0x3BFC00 / 0x1010090 at zoom 1 (Avid Matador). Encoding not known. The
- * zoom direction also shows in the GE's pixel block (HQ3.h, ERAM 0xDA8). */
+/* XFRFACTOR / XFRINITFACTOR: 17 bits testable (IDE mgras_re4.c). 8.8 fixed
+ * point, 0x100 = 1.0 (see XFRMODE below). libGLcore writes 0x100 to both for
+ * span reads and returns, trunc(256 * zoom) to both for a whole-number
+ * magnification, and a step and a start word otherwise; at zoom 1 it
+ * writes neither. The pairs 0x101423AC / 0 and 0x3BFC00 / 0x1010090 once
+ * listed here are not 8.8 values and not what it writes for a zoom;
+ * most likely stale stack words (inferred).
+ * The zoom direction also shows in the GE's pixel block (HQ3.h, ERAM 0xDA8). */
 #define RE4_REG_XFRMASKLOW          0x0156      /* Transfer mask low word */
 #define RE4_REG_XFRMASKHIGH         0x0157      /* Transfer mask high word */
 #define RE4_REG_XFRCOUNTERS         0x0158      /* Current transfer line & pixel count */
 #define RE4_REG_XFRMODE             0x0159      /* Transfer format & byte skip */
-#define RE4_REG_LSPAT               0x015A      /* Line stipple pattern (16 bits) */
+#define RE4_REG_LSPAT               0x015A      /* Line stipple pattern (32 bits) */
 #define RE4_REG_LSCRL               0x015B      /* Line stipple repeat count */
 #define RE4_REG_DEVICE_ADDR         0x015C      /* Indirect device register address */
 #define RE4_REG_DEVICE_DATA         0x015D      /* Indirect device register data */
@@ -365,14 +369,16 @@ extern "C" {
  *   7:4   format: 0 colour index, 1 stencil, 2 depth, 3 R, 4 G, 5 B, 6 A,
  *         7 RGB, 8 RGBA, 9 one-component texel, 10 two-component texel
  *   10:8  begin skip, bytes
- *   17:14 stride skip, bytes (the GL row padding; up to 6 seen)
- *   18    PIO reads in the DMA component order. Only the X server sets
- *         it (XGetImage reads with 0x40080 and takes the pixel word as
- *         0x00BBGGRR); libGLcore never does. Our reading from both
- *         clients' unpacking code; SGI's StrideSkipBytes (22:14) cannot
- *         be right, since RGBorder sits at 22.
- *   19    zoom: scale by XFRFACTOR
- *   20    decimate (zoom below 1)
+ *   16:14 stride skip, bytes (the GL row padding; up to 6 seen)
+ *   18    PIO reads in the DMA component order. The X server sets it
+ *         (XGetImage reads with 0x40080 and takes the pixel word as
+ *         0x00BBGGRR). libGLcore ORs it into its default transfer-mode
+ *         word and clears it in the copy paths, so that is not the whole
+ *         meaning (inferred). SGI's StrideSkipBytes (22:14) cannot be
+ *         right: libGLcore masks the stride with 7, and bit 22 is RGBorder.
+ *   19    zoom: scale by XFRFACTOR (whole-number x zoom above 1 only)
+ *   20    decimate: XFRFACTOR is a source step (every x zoom below 1, and
+ *         non-whole ones above 1, where the GE first replicates each pixel)
  *   22    RGBorder: 1 = red first in host memory, 0 = ABGR
  *   23    always set for pixel draws (BitMapOpaque in SGI's list)
  * Host components are the framebuffer's top bits (no rounding) when
@@ -396,7 +402,7 @@ extern "C" {
 #define RE4_XFRMODE_FORMAT_1B_GLYPH (3 << 4)    /* 1-bit monochrome glyph */
 #define RE4_XFRMODE_BEGIN_SKIP_B(b) (((b) & 0x7) << 8)
 #define RE4_XFRMODE_BEGIN_SKIP_BITS(b) (((b) & 0x7) << 11)
-#define RE4_XFRMODE_STRIDE_SKIP_B(b) (((b) & 0x1FF) << 14)
+#define RE4_XFRMODE_STRIDE_SKIP_B(b) (((b) & 0x7) << 14)
 #define RE4_XFRMODE_BITMAP_OPAQUE   BIT(23)
 
 /* Status Register (RE4_REG_STATUS: 0x015E) */

@@ -69,10 +69,10 @@ typedef union {
  *
  * 2. DEDICATED GEOMETRY VECTOR PROCESSORS (GE11):
  *    Equipped with 1 or 2 GE11 Geometry Engine ASICs running custom microcode (ge11.bin),
- *    evaluating matrix transforms, clipping, and lighting models at 1-2 GFLOPS.
+ *    evaluating matrix transforms, clipping, and lighting models at 480 MFLOPS per GE11 (960 with two; Indigo2 IMPACT Product Guide).
  *
  * 3. INTERLEAVED RAMBUS RDRAM FRAMEBUFFER:
- *    The Raster Subsystem (RSS) drives 4 or 5 Pixel Processor ASICs (PP1), each
+ *    The Raster Subsystem (RSS) drives two Pixel Processor ASICs (PP1) per Raster Engine, each
  *    managing an independent 9-bit Rambus channel to RDRAM, delivering unprecedented
  *    fill rates, hardware 24-bit depth buffering, 8-bit stencil, and fast clears.
  *
@@ -149,7 +149,7 @@ typedef union {
  *  │       TETRAM controller, mipmapping,     │
  *  │       3D texturing, trilinear filtering  │
  *  ├──────────────────────────────────────────┤
- *  │  PP1: Pixel Processors (x4 or x5)        │
+ *  │  PP1: Pixel Processors (2/RE4)           │
  *  │       Rambus RDRAM & RAC interface,      │
  *  │       logic ops, blend, depth, stencil   │
  *  └───────────────────┬──────────────────────┘
@@ -210,7 +210,7 @@ typedef union {
 #define MGRAS_MAP_SIZE          0x00100000  /* 1 MB active register window */
 
 #define MGRAS_BASE0_PHYS        0x1F000000  /* Pipe 0 base address */
-#define MGRAS_BASE1_PHYS        0x1F400000  /* Pipe 1 base address (multi-pipe systems) */
+#define MGRAS_BASE1_PHYS        0x1F400000  /* Second Indigo2 board, GIO expansion slot 0 (2 MB window) */
 #define MGRAS_PX_RE4_PHYS       0x1F040000
 
 #define MGRAS_MAXBOARDS         2           /* Maximum boards in system */
@@ -224,8 +224,8 @@ typedef union {
 #define MGRAS_GIO_ID            0x00050190
 
 /* Board Revision & Type Extraction */
-#define MGRAS_REV_MASK          0x000000F0
-#define MGRAS_PRODUCT_MASK      0xFFFFFF00
+#define MGRAS_REV_MASK          0x0000FF00
+#define MGRAS_PRODUCT_MASK      0x0000007F
 
 /* Board revision helper macros from BDVERS register */
 #define MGRAS_BOARD_REV(data)   (((data) & 0x1C) >> 2)
@@ -411,7 +411,7 @@ typedef struct {
 /*
  * TrueColor RAMDAC DCB Interface (0x1F061000 - Device 4)
  *
- * Analog Devices ADV7161 / ADV7162 TrueColor 220 MHz triple 10-bit video RAMDAC.
+ * Analog Devices ADV7162 TrueColor 220 MHz triple 10-bit video RAMDAC.
  * Contains:
  *   - Video clock generation PLL (registers 0x09, 0x0C, 0x0F)
  *   - GLOBAL SCREEN-WIDE GAMMA LOOK-UP TABLE (LUT):
@@ -947,7 +947,7 @@ typedef struct mgras_info_s {
     uint32_t            board_rev;          /* Board revision number */
     uint32_t            ge_count;           /* Number of GE11 ASICs (1 or 2) */
     uint32_t            re_count;           /* Number of RE4 ASICs (1 or 2) */
-    uint32_t            pp1_count;          /* Number of PP1 ASICs (4 or 5) */
+    uint32_t            pp1_count;          /* Number of PP1 ASICs (2 per RE4) */
     uint32_t            tram_count;         /* Number of TRAM chips (0, 1, or 4) */
     uint32_t            tram_size_mb;       /* Texture memory in MB (0, 1, or 4) */
     uint32_t            has_zbuffer;        /* Z-buffer present flag */

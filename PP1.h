@@ -26,7 +26,7 @@ extern "C" {
  * ARCHITECTURE OVERVIEW: PP1 PIXEL PROCESSOR & RDRAM
  * ============================================================================
  *
- * Gate Count:      ~120,000 gates per chip
+ * Gate Count:      290,000 gates per chip (Indigo2 IMPACT Product Guide)
  * Operating Clock: 50 MHz core / 500 MHz Rambus channel
  *
  * PP1 is the backend memory interface ASIC in the Raster Subsystem (RSS).
@@ -404,8 +404,11 @@ extern "C" {
  * 16 rows (seen in iris before the fix).
  *
  * Drawing: both X servers put the target buffer's page in DRBpointers
- * bits 9:0 and switch it for overlay drawing (6.5.0: 0x90240 main /
- * 0x101C0 overlay; 6.5.22: 0xB81C0 / 0x38120); the fill mode DrawBuffer
+ * bits 9:0 and switch it for overlay drawing. The two words come from the
+ * mode's video format file, so they follow the mode and raster engine
+ * count, not the release (1280x1024 one engine 0x90240 main / 0x101C0
+ * overlay, two engines 0xC8240 / 0x380E0; 1024x768 one engine 0xB81C0 /
+ * 0x38120); the fill mode DrawBuffer
  * field (diag names: DBUFA = 0x01, DOVERA_OR_B = 0x41; X uses 0x4F for the
  * overlay, 0x50 for window IDs) says how to read that buffer's words.
  *

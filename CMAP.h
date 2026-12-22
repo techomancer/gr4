@@ -30,7 +30,7 @@ extern "C" {
  * and a per-pixel window routing engine (XMAP) to drive CRT and video outputs:
  *
  * Data Path:
- *   [RDRAM Framebuffer] -> [PP1 / XMAP Router] --(CI Index)--> [CMAP0/1 8Kx24 CLUT] --(24b RGB)--> [ADV7161/2 RAMDAC] -> Analog RGB
+ *   [RDRAM Framebuffer] -> [PP1 / XMAP Router] --(CI Index)--> [CMAP0/1 8Kx24 CLUT] --(24b RGB)--> [ADV7162 RAMDAC] -> Analog RGB
  *                                              --(Direct RGB)-----------------------------> (Global 256x10 Gamma LUT)
  *
  * Major Subsystems & Exact Hardware Roles:
@@ -42,7 +42,7 @@ extern "C" {
  *    - Outputs 24-bit RGB to the video multiplexer (VIO) / RAMDAC.
  *    - NOTE: CMAP does NOT perform global gamma; it translates index to RGB.
  *
- * 2. TRUECOLOR RAMDAC (Analog Devices ADV7161 / ADV7162, Device 6: 0x61800):
+ * 2. TRUECOLOR RAMDAC (Analog Devices ADV7162, Device 6: 0x61800):
  *    - Triple 10-bit high-speed D/A converters driving analog RGB outputs up to 220 MHz.
  *    - Integrated programmable PLL generates pixel dot clocks for all video formats.
  *    - Contains the GLOBAL SCREEN-WIDE GAMMA LOOK-UP TABLE (LUT):
@@ -102,7 +102,7 @@ extern "C" {
 
 /*
  * ============================================================================
- * TRUECOLOR RAMDAC (ADV7161 / ADV7162) & GLOBAL GAMMA TABLE (Device 6: 0x61800)
+ * TRUECOLOR RAMDAC (ADV7162) & GLOBAL GAMMA TABLE (Device 6: 0x61800)
  * ============================================================================
  */
 #define DAC_DCB_OFFSET              0x61800     /* TrueColor RAMDAC (Device 6) */
@@ -131,7 +131,7 @@ extern "C" {
 #define DAC_UNPACK_GAMMA(raw)       ((((raw) & 0xFF00) >> 6) | ((raw) & 0x03))
 
 /* Internal DAC Indirect Register Addresses */
-#define DAC_ADDR_ID                 0x03        /* Product ID (0x76 = ADV7161 Old, 0x79 = ADV7162 New) */
+#define DAC_ADDR_ID                 0x03        /* Product ID (data sheet: 0x79 = ADV7162, 0x76 = ADV7160, accepted with a warning) */
 #define DAC_ADDR_PIXMASK            0x04        /* Pixel read mask (0xFF = all planes active, 0 = blank) */
 #define DAC_ADDR_CMD1               0x05        /* Command register 1 (pixel port mode & true color format) */
 #define DAC_ADDR_CMD2               0x06        /* Command register 2 (sync on green & pedestal setup) */
@@ -142,7 +142,7 @@ extern "C" {
 #define DAC_ADDR_REV                0x0B        /* Silicon revision */
 #define DAC_ADDR_PLL_R              0x0C        /* PLL reference divisor */
 #define DAC_ADDR_PLL_V              0x0F        /* PLL VCO multiplier */
-#define DAC_ADDR_CURS               0x204       /* Cursor palette address */
+#define DAC_ADDR_CURS               0x204       /* Cursor control register (the cursor colours are at 0x303 and 0x304) */
 
 /* Default DAC Initialization Values */
 #define DAC_INIT_MODE               0x23        /* Standard RGB 24-bit TrueColor */
@@ -178,8 +178,9 @@ extern "C" {
 #define XMAP_REG_PP1_SELECT         (MGRAS_DCB_CRS(0) | MGRAS_DCB_DATAWIDTH_1)
 #define XMAP_REG_INDEX              (MGRAS_DCB_CRS(1) | MGRAS_DCB_DATAWIDTH_1)
 #define XMAP_REG_CONFIG             (MGRAS_DCB_CRS(2) | MGRAS_DCB_DATAWIDTH_4)
-#define XMAP_REG_REV                0x24
-#define XMAP_REG_FIFO_CAP           0x28
+/* Index values for XMAP_REG_INDEX; the result is read back through XMAP_REG_CONFIG. */
+#define XMAP_INDEX_REV              0x04
+#define XMAP_INDEX_FIFO_CAP         0x08
 #define XMAP_REG_BUF_SELECT         (MGRAS_DCB_CRS(3) | MGRAS_DCB_DATAWIDTH_4)
 #define XMAP_REG_MAIN_MODE          (MGRAS_DCB_CRS(4) | MGRAS_DCB_DATAWIDTH_4)
 #define XMAP_REG_OVERLAY_MODE       (MGRAS_DCB_CRS(5) | MGRAS_DCB_DATAWIDTH_4)

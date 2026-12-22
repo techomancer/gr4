@@ -31,9 +31,9 @@ extern "C" {
  * lighting equation evaluation, homogeneous volume clipping, and primitive assembly.
  *
  * Subsystem Configurations:
- *   - Solid Impact (SI / SIO) : 1x GE11 ASIC (~1.0 GFLOPS peak)
- *   - High Impact (HI / HIO)   : 1x GE11 ASIC (~1.0 GFLOPS peak)
- *   - Maximum Impact (MaxI/EMX): 2x GE11 ASICs (~2.0 GFLOPS peak), splitting vertex
+ *   - Solid Impact (SI / SIO) : 1x GE11 ASIC
+ *   - High Impact (HI / HIO)   : 1x GE11 ASIC (480 MFLOPS peak)
+ *   - Maximum Impact (MaxI/EMX): 2x GE11 ASICs (960 MFLOPS peak), splitting vertex
  *     processing across alternating primitives in round-robin fashion.
  *
  * Internal Execution Units:
@@ -53,7 +53,8 @@ extern "C" {
  *      perspective division (1/w) and normal vector normalization (1/sqrt(x^2+y^2+z^2)).
  *
  * 4. ON-CHIP SRAM STORES:
- *    - Microcode RAM: 64K to 256K words x 64 bits (loaded at boot from ge11.bin / mgras_ge.hex).
+ *    - Microcode RAM: 64K to 256K words x 72 bits (loaded at boot from ge11.bin / mgras_ge.hex;
+ *      ge11.bin holds 0xE800 12-byte records, one 72-bit word each).
  *    - CRAM (Constant RAM): 1,024 words storing standard matrix identities, lighting constants,
  *      trigonometric tables, and material parameters.
  *    - ERAM (External RAM): NOT on chip. 64K words of RAM behind each GE11 (the
@@ -154,7 +155,9 @@ extern "C" {
  * ============================================================================
  */
 
-/* Primitive Delimiters */
+/* Primitive Delimiters. These names do not match the host tokens of the same
+ * values in HQ3.h: 0xE4 is the kernel window state, 0xE7 polygon offset and
+ * 0xE9 save texture mode. */
 #define GE11_TOKEN_BGNLINE              0xE9        /* Begin Line */
 #define GE11_TOKEN_LINEVERTEX           0xE8        /* Line Vertex */
 #define GE11_TOKEN_ENDLINE              0xE7        /* End Line */
@@ -244,9 +247,11 @@ extern "C" {
  *     restore: buffer [0]      -> S (7 chunks), 0xFA
  *              buffer [0x17C7] -> S (7 chunks), 0xFA
  *   GE1 is read from one word below the slot, yet both halves go back to
- *   the same address. So GE1's read output evidently arrives one word late
- *   (inferred from the kernel's offset). The extra word requested (0x17C8
- *   against a 0x17C7-word slot and DMA) covers that delay.
+ *   the same address. This is a host-buffer alignment rule, not a GE delay:
+ *   the kernel tests bit 2 of the host buffer address and, when it is set
+ *   (GE1's half starts on an odd word because a slot is 0x17C7 words), reads
+ *   one word lower and one word more, so the first word is thrown away.
+ *   Nothing the kernel writes names the GE; both passes send the same commands.
  *   Both GEs receive every state command, so their saved GL attribute state
  *   should be identical. Per-GE scratch (vertices in flight from the
  *   alternating primitives) is drained by the switch. Unverified on
